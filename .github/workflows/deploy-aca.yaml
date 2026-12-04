@@ -32,7 +32,8 @@ jobs:
           docker push "$IMAGE_LATEST"
 
       - name: Azure Login
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        continue-on-error: true
+        id: azlogin
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -40,7 +41,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Create or Update Azure Container App
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        if: steps.azlogin.outcome == 'success'
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           IMAGE_TAG="ghcr.io/${OWNER}/adk-devops-multi-agent:${{ github.sha }}"
