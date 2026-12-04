@@ -1,0 +1,5 @@
+fastapi>=0.115.0,<1.0.0
+uvicorn>=0.30.0
+google-adk[mcp,a2a]>=2.10.0,<3.0.0
+litellm>=1.60.0
+python-dotenv>=1.0.1
