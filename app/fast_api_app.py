@@ -36,7 +36,6 @@ FOUNDRY_RESPONSES_URL = os.getenv(
 app = FastAPI(
     title="adk-devops-multi-agent",
     version="1.0.0",
-    openapi_version="3.0.2",
     servers=[{"url": PUBLIC_BASE_URL}],
     description=(
         "Google ADK Multicloud Root Orchestrator & Autonomous ADR/Red-Blue Flywheel on Azure "
