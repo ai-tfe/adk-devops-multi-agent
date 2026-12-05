@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Klarcail Multicloud Agent Portal — Azure Qwen + GCP Gemini 3.8</title>
+  <title>Klarcail Autonomous Cloud Governance Portal — Root Orchestrator</title>
   <style>
     :root {
       --bg: #070b18;
       --panel: #0f1629;
-      --panel-hover: #151f38;
       --border: #1e293b;
       --text: #f1f5f9;
       --muted: #94a3b8;
@@ -53,33 +52,30 @@
       border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .btn:hover { opacity: 0.92; }
-    .btn-outline {
-      background: transparent; border: 1px solid var(--border); color: var(--text);
-    }
-    main { max-width: 1280px; margin: 0 auto; padding: 28px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    main { max-width: 1120px; margin: 0 auto; padding: 28px; }
     .card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+      background: var(--panel); border: 1px solid var(--root);
+      box-shadow: 0 0 0 1px var(--root);
+      border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px;
     }
-    .card.active { border-color: var(--root); box-shadow: 0 0 0 1px var(--root); }
-    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
     .badge {
-      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
       background: rgba(255,255,255,0.06); color: var(--muted);
     }
     .badge.azure { color: var(--azure); background: rgba(56,189,248,0.12); }
     .badge.gcp { color: var(--gcp); background: rgba(52,211,153,0.12); }
     .badge.root { color: var(--root); background: rgba(167,139,250,0.14); }
-    .card h2 { margin: 0; font-size: 17px; }
-    .card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .badge.ok { color: var(--ok); background: rgba(16,185,129,0.14); }
+    .card h2 { margin: 0; font-size: 19px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
     .meta {
-      font-size: 11px; color: var(--muted); background: rgba(0,0,0,0.25);
-      padding: 10px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px; color: var(--muted); background: rgba(0,0,0,0.28);
+      padding: 12px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       word-break: break-all;
     }
     .console {
-      margin-top: 24px; background: var(--panel); border: 1px solid var(--border);
+      margin-top: 22px; background: var(--panel); border: 1px solid var(--border);
       border-radius: 14px; padding: 22px;
     }
     .prompt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -96,7 +92,7 @@
     pre#output {
       margin-top: 16px; background: #050811; border: 1px solid var(--border);
       border-radius: 10px; padding: 16px; font-size: 13px; white-space: pre-wrap;
-      word-break: break-word; max-height: 520px; overflow-y: auto; color: #e2e8f0;
+      word-break: break-word; max-height: 540px; overflow-y: auto; color: #e2e8f0;
     }
   </style>
 </head>
@@ -105,8 +101,8 @@
     <div class="brand">
       <div class="brand-icon">K</div>
       <div>
-        <h1>Klarcail Multicloud Agent Portal (A2A v1.0 + MCP)</h1>
-        <p>Root Orchestrator in Azure (Qwen) • Azure Spoke (Qwen + ARM/MCP) • GCP Spoke (Gemini 3.8 Flash + 8 GCP MCPs)</p>
+        <h1>Klarcail Autonomous Multicloud Governance Portal</h1>
+        <p>Single Published Entrypoint: Root Orchestrator (`adk_devops_coordinator`) • Hidden A2A/MCP Backend Spokes (GCP + Azure)</p>
       </div>
     </div>
     <div class="token-bar">
@@ -117,88 +113,46 @@
   </header>
 
   <main>
-    <div class="grid">
-      <!-- 1. Root Orchestrator in Azure -->
-      <div class="card active" id="card-root">
-        <div class="badges">
-          <span class="badge root">3. Root Orchestrator (Azure ACA)</span>
-          <span class="badge azure">Model: test/qwen2.5-0.5b</span>
-          <span class="badge gcp">A2A -> GCP Gemini 3.8 Flash</span>
-        </div>
-        <h2>ADK Multicloud Root Orchestrator &amp; Autonomous ADR/Red-Blue Flywheel</h2>
-        <p>Takes requirements, generates ADRs, develops Terraform or ADK code, runs Red Team &amp; Blue Team benchmark evaluations, and optimizes until passing (&ge; 0.85), plus routes Azure &amp; GCP service ops.</p>
-        <div class="meta">
-          Endpoint: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/responses<br/>
-          A2A Card: /.well-known/agent-card.json
-        </div>
-        <button class="btn" onclick="selectTarget('root')">Select Root Orchestrator</button>
+    <!-- Single Published Agent: Root Orchestrator ONLY (Spokes hidden behind Root A2A routing) -->
+    <div class="card" id="card-root">
+      <div class="badges">
+        <span class="badge ok">● PUBLISHED ROOT ENTRYPOINT</span>
+        <span class="badge root">Orchestrator: adk_devops_coordinator</span>
+        <span class="badge azure">Azure Runtime: test/qwen2.5-0.5b</span>
+        <span class="badge gcp">Hidden Backend Spokes: gcp-secfinops-sre-agent (Engine 4394092667290517504) &amp; az-secfinops-sre-agent</span>
       </div>
-
-      <!-- 2. Azure Spoke Agent -->
-      <div class="card" id="card-azure">
-        <div class="badges">
-          <span class="badge azure">2. Azure Service Mgmt Spoke</span>
-          <span class="badge azure">Model: test/qwen2.5-0.5b</span>
-          <span class="badge">Azure ARM &amp; FinOps MCP</span>
-        </div>
-        <h2>Azure Platform Operations, FinOps &amp; Red-Blue Audit Agent</h2>
-        <p>Inspects live Azure Resource Groups (rg-foundry-a2a-free, Demo), Container Apps scaling, real cgroup vCPU/memory free-tier consumption, and Azure Red/Blue security posture.</p>
-        <div class="meta">
-          Endpoint: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/finops/responses<br/>
-          A2A Card: /finops/.well-known/agent-card.json
-        </div>
-        <button class="btn btn-outline" onclick="selectTarget('azure')">Select Azure Spoke</button>
-      </div>
-
-      <!-- 3. GCP Spoke Agent -->
-      <div class="card" id="card-gcp">
-        <div class="badges">
-          <span class="badge gcp">1. GCP Service Mgmt Spoke (GEAP)</span>
-          <span class="badge gcp">Model: gemini-3.8-flash (global)</span>
-          <span class="badge">8 Official GCP MCPs</span>
-        </div>
-        <h2>GCP Platform Operations &amp; Autonomous Red-Blue SDLC Agent</h2>
-        <p>Hosted on Vertex AI Agent Engine in svcprjprd (us-east4) with AGENT_IDENTITY, Egress Gateway TLS CA, and 8 GCP MCPs (Storage, Cloud Run, GCE, GKE, SQL, Logging, Monitoring, Knowledge).</p>
-        <div class="meta">
-          Engine ID: projects/svcprjprd/locations/us-east4/reasoningEngines/2869061243472183296<br/>
-          Agent Registry: projects/svcprjgeap/locations/us-east4/services/platform-ops-agent
-        </div>
-        <button class="btn btn-outline" onclick="selectTarget('gcp')">Select GCP Spoke (via A2A)</button>
+      <h2>ADK Multicloud SecOps, FinOps, SRE &amp; Autonomous ADR/Red-Blue Root Orchestrator</h2>
+      <p>
+        Single unified governance entrypoint published to users. Automatically routes SecOps posture audits, FinOps cost &amp; idle-resource checks,
+        SRE incident triage, and the Autonomous <strong>ADR &rarr; Develop &rarr; Deploy &rarr; Red/Blue Evaluate &rarr; Optimize Flywheel</strong> (&ge; 0.85 benchmark)
+        across hidden backend GCP (`gemini-3.8-flash` + 9 official GCP MCPs) and Azure (`test/qwen2.5-0.5b` + ARM/cgroup) spoke agents.
+      </p>
+      <div class="meta">
+        Published Root Endpoint: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/responses<br/>
+        Published A2A v1.0 Card: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/.well-known/agent-card.json<br/>
+        Hidden Internal Spokes: GCP Vertex AI Engine 4394092667290517504 (svcprjprd/us-east4) • Azure SecFinOps SRE Spoke (rg-foundry-a2a-free)
       </div>
     </div>
 
     <div class="console">
-      <h3 style="margin-top:0">Interactive Agent Invocation Console (<span id="targetLabel">Root Orchestrator</span>)</h3>
+      <h3 style="margin-top:0">Root Orchestrator Invocation Console</h3>
       <div class="prompt-chips">
-        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a hardened Terraform Cloud Storage module')">Autonomous ADR + Red/Blue Flywheel (Terraform)</span>
-        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a Google ADK Cloud Run Incident Triage Agent')">Autonomous ADR + Red/Blue Flywheel (ADK Agent)</span>
-        <span class="chip" onclick="setPrompt('List all Cloud Storage buckets in project svcprjprd and summarize their location and storage class')">GCP MCP: List Buckets in svcprjprd</span>
-        <span class="chip" onclick="setPrompt('Inspect the monthly costs, vCPU free-tier consumption, and live ARM resources for rg-foundry-a2a-free')">Azure MCP/ARM: FinOps &amp; Resource Group Audit</span>
-        <span class="chip" onclick="setPrompt('Run a live SecOps, IAM, and Red/Blue security gate audit on the container runtime')">SecOps &amp; Red/Blue Runtime Audit</span>
+        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a hardened Terraform Cloud Storage & GKE module')">1. Autonomous ADR + Red/Blue Flywheel (Terraform)</span>
+        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a Google ADK SecOps & SRE Incident Triage Agent')">2. Autonomous ADR + Red/Blue Flywheel (ADK Agent)</span>
+        <span class="chip" onclick="setPrompt('Run a live GCP SecOps, FinOps, and SRE audit in svcprjprd: list Cloud Storage buckets, check persistent disks, and run_secfinops_sre_audit')">3. GCP SecOps/FinOps/SRE Audit (via Root -> Hidden GCP Spoke)</span>
+        <span class="chip" onclick="setPrompt('Inspect the monthly costs, vCPU free-tier consumption, and live ARM resources for rg-foundry-a2a-free')">4. Azure FinOps &amp; ARM Audit (via Root -> Hidden Azure Spoke)</span>
+        <span class="chip" onclick="setPrompt('Run a full multicloud SRE health, latency, and Red/Blue SecOps audit across Azure and GCP')">5. Full Multicloud SRE &amp; SecOps Audit</span>
       </div>
       <div class="input-row">
-        <input id="promptInput" type="text" value="Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a hardened Terraform Cloud Storage module" />
-        <button class="btn" onclick="invokeSelectedAgent()">Run Agent</button>
+        <input id="promptInput" type="text" value="Run a full multicloud SRE health, latency, and Red/Blue SecOps audit across Azure and GCP" />
+        <button class="btn" onclick="invokeRootAgent()">Invoke Root Orchestrator</button>
       </div>
-      <pre id="output">Ready. Click "Run Agent" or choose a preset prompt above.</pre>
+      <pre id="output">Ready. Only the Root Orchestrator is published in this portal; all GCP and Azure spoke calls happen automatically behind the Root endpoint.</pre>
     </div>
   </main>
 
   <script>
     const ACA_BASE = "https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io";
-    let currentTarget = "root";
-
-    function selectTarget(t) {
-      currentTarget = t;
-      document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
-      document.getElementById("card-" + t).classList.add("active");
-      const labels = {
-        root: "Root Orchestrator (Azure ACA -> Multicloud)",
-        azure: "Azure Service Mgmt Spoke (/finops/responses)",
-        gcp: "GCP Service Mgmt Spoke (Engine 2869061243472183296 via A2A)"
-      };
-      document.getElementById("targetLabel").textContent = labels[t];
-    }
 
     function setPrompt(p) {
       document.getElementById("promptInput").value = p;
@@ -208,7 +162,7 @@
       const gcp = document.getElementById("gcpToken").value.trim();
       const az = document.getElementById("azToken").value.trim();
       const out = document.getElementById("output");
-      out.textContent = "Syncing tokens to Azure Root Orchestrator...";
+      out.textContent = "Syncing tokens to Root Orchestrator...";
       try {
         const res = await fetch(ACA_BASE + "/admin/sync-tokens", {
           method: "POST",
@@ -222,16 +176,16 @@
       }
     }
 
-    async function invokeSelectedAgent() {
+    async function invokeRootAgent() {
       const prompt = document.getElementById("promptInput").value.trim();
       const out = document.getElementById("output");
       const azTok = document.getElementById("azToken").value.trim();
       const gcpTok = document.getElementById("gcpToken").value.trim();
-      const url = currentTarget === "azure" ? (ACA_BASE + "/finops/responses") : (ACA_BASE + "/responses");
+      const url = ACA_BASE + "/responses";
 
-      out.textContent = "Calling live endpoint: " + url + " ...\n(Note: Live GCP Gemini 3.8 Flash + MCP calls take ~15-35s)";
+      out.textContent = "Invoking Published Root Orchestrator (" + url + ")...\n(Root automatically delegates to hidden GCP Gemini 3.8 Flash or Azure Qwen spokes as needed)";
       const headers = { "Content-Type": "application/json" };
-      if (currentTarget === "gcp" && gcpTok) {
+      if (gcpTok) {
         headers["Authorization"] = "Bearer " + gcpTok;
       } else if (azTok) {
         headers["Authorization"] = "Bearer " + azTok;
@@ -244,9 +198,9 @@
           body: JSON.stringify({ input: prompt })
         });
         const data = await res.json();
-        out.textContent = `[Author: ${data.author || "agent"} | Model: ${data.model || "n/a"}]\n\n` + (data.output_text || JSON.stringify(data, null, 2));
+        out.textContent = `[Root Orchestrator -> Delegated Author: ${data.author || "adk_devops_coordinator"} | Model: ${data.model || "n/a"}]\n\n` + (data.output_text || JSON.stringify(data, null, 2));
       } catch (e) {
-        out.textContent = "Error invoking agent: " + e;
+        out.textContent = "Error invoking Root Orchestrator: " + e;
       }
     }
   </script>

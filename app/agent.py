@@ -38,7 +38,7 @@ PROCESS_START_TIME = time.time()
 LIVE_REQUEST_METRICS: list[dict[str, Any]] = []
 
 AZURE_SUBSCRIPTION_ID = os.getenv("AZURE_SUBSCRIPTION_ID", "bcaa5723-37eb-45f5-9121-ed14a25ed376")
-GCP_GEAP_ENGINE_ID = os.getenv("GCP_GEAP_ENGINE_ID", "2869061243472183296")
+GCP_GEAP_ENGINE_ID = os.getenv("GCP_GEAP_ENGINE_ID", "4394092667290517504")
 GCP_GEAP_ENGINE_URL = os.getenv(
     "GCP_GEAP_ENGINE_URL",
     f"https://us-east4-aiplatform.googleapis.com/v1/projects/svcprjprd/locations/us-east4/reasoningEngines/{GCP_GEAP_ENGINE_ID}:streamQuery?alt=sse",
