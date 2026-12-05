@@ -78,6 +78,11 @@ jobs:
               AZURE_ARM_TOKEN="$ARM_TOKEN" \
               GCP_ADC_JSON='${{ secrets.GCP_ADC_JSON }}'
 
+          az containerapp ingress traffic set \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --revision-weight latest=100 || true
+
           echo "Waiting for revision to become healthy..."
           for i in 1 2 3 4 5 6; do
             sleep 5
