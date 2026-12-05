@@ -32,51 +32,32 @@ jobs:
           docker push "$IMAGE_LATEST"
 
       - name: Azure Login
-        continue-on-error: true
-        id: azlogin
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.ADKDEVOPSMULTIAGENT1_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.ADKDEVOPSMULTIAGENT1_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.ADKDEVOPSMULTIAGENT1_AZURE_SUBSCRIPTION_ID }}
 
-      - name: Create or Update Azure Container App
-        if: steps.azlogin.outcome == 'success'
+      - name: Deploy Image to Azure Container App (adk-devops-multi-agent1)
         run: |
           REPO_LC=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           IMAGE_TAG="ghcr.io/${REPO_LC}:${{ github.sha }}"
 
-          if ! az containerapp show --name adk-devops-multi-agent --resource-group rg-foundry-a2a-free >/dev/null 2>&1; then
-            az containerapp create \
-              --name adk-devops-multi-agent \
-              --resource-group rg-foundry-a2a-free \
-              --environment ms-foundry-a2a-10714-env \
-              --image "$IMAGE_TAG" \
-              --registry-server ghcr.io \
-              --registry-username "${{ github.actor }}" \
-              --registry-password "${{ secrets.GITHUB_TOKEN }}" \
-              --target-port 8080 \
-              --ingress external \
-              --min-replicas 0 \
-              --max-replicas 2 \
-              --env-vars ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
-          else
-            az containerapp ingress update \
-              --name adk-devops-multi-agent \
-              --resource-group rg-foundry-a2a-free \
-              --target-port 8080 \
-              --type external || true
+          az containerapp ingress update \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --target-port 8080 \
+            --type external || true
 
-            az containerapp registry set \
-              --name adk-devops-multi-agent \
-              --resource-group rg-foundry-a2a-free \
-              --server ghcr.io \
-              --username "${{ github.actor }}" \
-              --password "${{ secrets.GITHUB_TOKEN }}"
+          az containerapp registry set \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --server ghcr.io \
+            --username "${{ github.actor }}" \
+            --password "${{ secrets.GITHUB_TOKEN }}"
 
-            az containerapp update \
-              --name adk-devops-multi-agent \
-              --resource-group rg-foundry-a2a-free \
-              --image "$IMAGE_TAG" \
-              --set-env-vars ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
-          fi
+          az containerapp update \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --image "$IMAGE_TAG" \
+            --set-env-vars ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296

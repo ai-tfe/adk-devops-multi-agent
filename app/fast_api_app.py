@@ -24,7 +24,7 @@ from app.agent import (
 
 PUBLIC_BASE_URL = os.getenv(
     "AGENT_URL",
-    "https://adk-devops-multi-agent.mangocliff-1b10417e.northeurope.azurecontainerapps.io",
+    "https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io",
 ).rstrip("/")
 QWEN_MODEL = os.getenv("FOUNDRY_MODEL", "test/qwen2.5-0.5b")
 FOUNDRY_RESPONSES_URL = os.getenv(
