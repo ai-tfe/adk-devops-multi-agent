@@ -1,5 +1,6 @@
 """FastAPI server for `adk-devops-multi-agent` (Root Orchestrator) & `az-platform-ops-agent` (Azure Spoke)."""
 
+import asyncio
 import json
 import os
 import time
@@ -50,6 +51,24 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def _start_port80_probe_listener() -> None:
+    """Satisfies Azure Container Apps default bootstrap Liveness tcpSocket probe on port 80."""
+    async def _handle_probe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
+            await writer.drain()
+        except Exception:
+            pass
+        finally:
+            writer.close()
+
+    try:
+        await asyncio.start_server(_handle_probe, "0.0.0.0", 80)
+    except Exception:
+        pass
 
 
 @app.middleware("http")

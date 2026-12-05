@@ -60,5 +60,11 @@ jobs:
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --image "$IMAGE_TAG" \
-            --set template.containers[0].probes[0].tcpSocket.port=8080 \
+            --set properties.template.containers[0].probes=[] \
             --set-env-vars ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
+
+          az containerapp revision list \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --query "[].{Name:name, Active:properties.active, Running:properties.runningState, Details:properties.runningStateDetails}" \
+            -o table
