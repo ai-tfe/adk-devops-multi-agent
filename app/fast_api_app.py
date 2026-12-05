@@ -67,12 +67,11 @@ async def _start_secondary_port_listener() -> None:
         finally:
             writer.close()
 
-    for p in (8080, 80):
-        try:
-            srv = await asyncio.start_server(_handle_probe, "0.0.0.0", p)
-            _SECONDARY_SERVERS.append(srv)
-        except Exception:
-            pass
+    try:
+        srv = await asyncio.start_server(_handle_probe, "0.0.0.0", 8080)
+        _SECONDARY_SERVERS.append(srv)
+    except Exception:
+        pass
 
 
 @app.middleware("http")
