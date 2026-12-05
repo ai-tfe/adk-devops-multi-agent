@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klarcail Multicloud Agent Portal — Azure Qwen + GCP Gemini 3.8</title>
+  <style>
+    :root {
+      --bg: #070b18;
+      --panel: #0f1629;
+      --panel-hover: #151f38;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --azure: #38bdf8;
+      --gcp: #34d399;
+      --root: #a78bfa;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #0b1122;
+      padding: 16px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .token-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .token-bar input {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 10px; border-radius: 8px; font-size: 12px; width: 230px;
+    }
+    .btn {
+      background: #6366f1; color: #fff; border: 0; padding: 8px 14px;
+      border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-outline {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+    }
+    main { max-width: 1280px; margin: 0 auto; padding: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card.active { border-color: var(--root); box-shadow: 0 0 0 1px var(--root); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); color: var(--muted);
+    }
+    .badge.azure { color: var(--azure); background: rgba(56,189,248,0.12); }
+    .badge.gcp { color: var(--gcp); background: rgba(52,211,153,0.12); }
+    .badge.root { color: var(--root); background: rgba(167,139,250,0.14); }
+    .card h2 { margin: 0; font-size: 17px; }
+    .card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .meta {
+      font-size: 11px; color: var(--muted); background: rgba(0,0,0,0.25);
+      padding: 10px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      word-break: break-all;
+    }
+    .console {
+      margin-top: 24px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px;
+    }
+    .prompt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .chip {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: var(--text); font-size: 12px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--azure); }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 14px; border-radius: 10px; font-size: 14px;
+    }
+    pre#output {
+      margin-top: 16px; background: #050811; border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; font-size: 13px; white-space: pre-wrap;
+      word-break: break-word; max-height: 520px; overflow-y: auto; color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">K</div>
+      <div>
+        <h1>Klarcail Multicloud Agent Portal (A2A v1.0 + MCP)</h1>
+        <p>Root Orchestrator in Azure (Qwen) • Azure Spoke (Qwen + ARM/MCP) • GCP Spoke (Gemini 3.8 Flash + 8 GCP MCPs)</p>
+      </div>
+    </div>
+    <div class="token-bar">
+      <input id="gcpToken" type="password" placeholder="Optional: Paste GCP Bearer Token (ya29...)" />
+      <input id="azToken" type="password" placeholder="Optional: Paste Azure Bearer Token (eyJ...)" />
+      <button class="btn" onclick="syncTokens()">Sync Live Tokens</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <!-- 1. Root Orchestrator in Azure -->
+      <div class="card active" id="card-root">
+        <div class="badges">
+          <span class="badge root">3. Root Orchestrator (Azure ACA)</span>
+          <span class="badge azure">Model: test/qwen2.5-0.5b</span>
+          <span class="badge gcp">A2A -> GCP Gemini 3.8 Flash</span>
+        </div>
+        <h2>ADK Multicloud Root Orchestrator &amp; Autonomous ADR/Red-Blue Flywheel</h2>
+        <p>Takes requirements, generates ADRs, develops Terraform or ADK code, runs Red Team &amp; Blue Team benchmark evaluations, and optimizes until passing (&ge; 0.85), plus routes Azure &amp; GCP service ops.</p>
+        <div class="meta">
+          Endpoint: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/responses<br/>
+          A2A Card: /.well-known/agent-card.json
+        </div>
+        <button class="btn" onclick="selectTarget('root')">Select Root Orchestrator</button>
+      </div>
+
+      <!-- 2. Azure Spoke Agent -->
+      <div class="card" id="card-azure">
+        <div class="badges">
+          <span class="badge azure">2. Azure Service Mgmt Spoke</span>
+          <span class="badge azure">Model: test/qwen2.5-0.5b</span>
+          <span class="badge">Azure ARM &amp; FinOps MCP</span>
+        </div>
+        <h2>Azure Platform Operations, FinOps &amp; Red-Blue Audit Agent</h2>
+        <p>Inspects live Azure Resource Groups (rg-foundry-a2a-free, Demo), Container Apps scaling, real cgroup vCPU/memory free-tier consumption, and Azure Red/Blue security posture.</p>
+        <div class="meta">
+          Endpoint: https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io/finops/responses<br/>
+          A2A Card: /finops/.well-known/agent-card.json
+        </div>
+        <button class="btn btn-outline" onclick="selectTarget('azure')">Select Azure Spoke</button>
+      </div>
+
+      <!-- 3. GCP Spoke Agent -->
+      <div class="card" id="card-gcp">
+        <div class="badges">
+          <span class="badge gcp">1. GCP Service Mgmt Spoke (GEAP)</span>
+          <span class="badge gcp">Model: gemini-3.8-flash (global)</span>
+          <span class="badge">8 Official GCP MCPs</span>
+        </div>
+        <h2>GCP Platform Operations &amp; Autonomous Red-Blue SDLC Agent</h2>
+        <p>Hosted on Vertex AI Agent Engine in svcprjprd (us-east4) with AGENT_IDENTITY, Egress Gateway TLS CA, and 8 GCP MCPs (Storage, Cloud Run, GCE, GKE, SQL, Logging, Monitoring, Knowledge).</p>
+        <div class="meta">
+          Engine ID: projects/svcprjprd/locations/us-east4/reasoningEngines/2869061243472183296<br/>
+          Agent Registry: projects/svcprjgeap/locations/us-east4/services/platform-ops-agent
+        </div>
+        <button class="btn btn-outline" onclick="selectTarget('gcp')">Select GCP Spoke (via A2A)</button>
+      </div>
+    </div>
+
+    <div class="console">
+      <h3 style="margin-top:0">Interactive Agent Invocation Console (<span id="targetLabel">Root Orchestrator</span>)</h3>
+      <div class="prompt-chips">
+        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a hardened Terraform Cloud Storage module')">Autonomous ADR + Red/Blue Flywheel (Terraform)</span>
+        <span class="chip" onclick="setPrompt('Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a Google ADK Cloud Run Incident Triage Agent')">Autonomous ADR + Red/Blue Flywheel (ADK Agent)</span>
+        <span class="chip" onclick="setPrompt('List all Cloud Storage buckets in project svcprjprd and summarize their location and storage class')">GCP MCP: List Buckets in svcprjprd</span>
+        <span class="chip" onclick="setPrompt('Inspect the monthly costs, vCPU free-tier consumption, and live ARM resources for rg-foundry-a2a-free')">Azure MCP/ARM: FinOps &amp; Resource Group Audit</span>
+        <span class="chip" onclick="setPrompt('Run a live SecOps, IAM, and Red/Blue security gate audit on the container runtime')">SecOps &amp; Red/Blue Runtime Audit</span>
+      </div>
+      <div class="input-row">
+        <input id="promptInput" type="text" value="Run the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize flywheel for a hardened Terraform Cloud Storage module" />
+        <button class="btn" onclick="invokeSelectedAgent()">Run Agent</button>
+      </div>
+      <pre id="output">Ready. Click "Run Agent" or choose a preset prompt above.</pre>
+    </div>
+  </main>
+
+  <script>
+    const ACA_BASE = "https://adk-devops-multi-agent1.mangocliff-1b10417e.northeurope.azurecontainerapps.io";
+    let currentTarget = "root";
+
+    function selectTarget(t) {
+      currentTarget = t;
+      document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+      document.getElementById("card-" + t).classList.add("active");
+      const labels = {
+        root: "Root Orchestrator (Azure ACA -> Multicloud)",
+        azure: "Azure Service Mgmt Spoke (/finops/responses)",
+        gcp: "GCP Service Mgmt Spoke (Engine 2869061243472183296 via A2A)"
+      };
+      document.getElementById("targetLabel").textContent = labels[t];
+    }
+
+    function setPrompt(p) {
+      document.getElementById("promptInput").value = p;
+    }
+
+    async function syncTokens() {
+      const gcp = document.getElementById("gcpToken").value.trim();
+      const az = document.getElementById("azToken").value.trim();
+      const out = document.getElementById("output");
+      out.textContent = "Syncing tokens to Azure Root Orchestrator...";
+      try {
+        const res = await fetch(ACA_BASE + "/admin/sync-tokens", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ gcp_access_token: gcp, azure_arm_token: az, azure_ai_token: az })
+        });
+        const data = await res.json();
+        out.textContent = "Token sync response: " + JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = "Error syncing tokens: " + e;
+      }
+    }
+
+    async function invokeSelectedAgent() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      const out = document.getElementById("output");
+      const azTok = document.getElementById("azToken").value.trim();
+      const gcpTok = document.getElementById("gcpToken").value.trim();
+      const url = currentTarget === "azure" ? (ACA_BASE + "/finops/responses") : (ACA_BASE + "/responses");
+
+      out.textContent = "Calling live endpoint: " + url + " ...\n(Note: Live GCP Gemini 3.8 Flash + MCP calls take ~15-35s)";
+      const headers = { "Content-Type": "application/json" };
+      if (currentTarget === "gcp" && gcpTok) {
+        headers["Authorization"] = "Bearer " + gcpTok;
+      } else if (azTok) {
+        headers["Authorization"] = "Bearer " + azTok;
+      }
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ input: prompt })
+        });
+        const data = await res.json();
+        out.textContent = `[Author: ${data.author || "agent"} | Model: ${data.model || "n/a"}]\n\n` + (data.output_text || JSON.stringify(data, null, 2));
+      } catch (e) {
+        out.textContent = "Error invoking agent: " + e;
+      }
+    }
+  </script>
+</body>
+</html>

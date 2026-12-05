@@ -8,7 +8,7 @@ from typing import Any, Optional
 import urllib.request
 import uuid
 
-from fastapi import Body, FastAPI, Request
+from fastapi import Body, FastAPI, Request, responses
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -52,9 +52,12 @@ app.add_middleware(
 )
 
 
+_SECONDARY_SERVERS: list[asyncio.AbstractServer] = []
+
+
 @app.on_event("startup")
 async def _start_secondary_port_listener() -> None:
-    """Listens on port 8080 as well when main uvicorn server runs on port 80."""
+    """Listens on port 8080 as well when main uvicorn server runs on port 80 (stored globally to prevent GC)."""
     async def _handle_probe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
@@ -64,10 +67,12 @@ async def _start_secondary_port_listener() -> None:
         finally:
             writer.close()
 
-    try:
-        await asyncio.start_server(_handle_probe, "0.0.0.0", 8080)
-    except Exception:
-        pass
+    for p in (8080, 80):
+        try:
+            srv = await asyncio.start_server(_handle_probe, "0.0.0.0", p)
+            _SECONDARY_SERVERS.append(srv)
+        except Exception:
+            pass
 
 
 @app.middleware("http")
@@ -324,14 +329,26 @@ def _format_real_english_report(author: str, t: dict[str, Any], qwen_summary: st
 @app.get("/")
 @app.get("/health")
 async def root_or_health():
+    rt = await asyncio.to_thread(check_cluster_and_containers)
     return {
         "status": "ok",
         "agent": "adk-devops-multi-agent",
         "model": QWEN_MODEL,
         "gcp_spoke_engine_id": GCP_GEAP_ENGINE_ID,
         "gcp_spoke_model": "gemini-3.8-flash",
-        "live_runtime": check_cluster_and_containers(),
+        "portal_url": f"{PUBLIC_BASE_URL}/portal",
+        "live_runtime": rt,
     }
+
+
+@app.get("/portal", response_class=responses.HTMLResponse)
+@app.get("/agent_portal.html", response_class=responses.HTMLResponse)
+async def serve_agent_portal():
+    portal_path = os.path.join(os.path.dirname(__file__), "agent_portal.html")
+    if os.path.exists(portal_path):
+        with open(portal_path, encoding="utf-8") as f:
+            return responses.HTMLResponse(content=f.read())
+    return responses.HTMLResponse(content="<h1>Agent Portal</h1>")
 
 
 @app.post("/admin/sync-tokens")
@@ -455,9 +472,13 @@ async def finops_responses(
     auth_header = request.headers.get("Authorization", "")
     bearer_token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
 
-    cost_data = inspect_azure_finops("rg-foundry-a2a-free")
-    qwen_summary = _synthesize_with_qwen(
-        user_input, "Azure Platform & FinOps Spoke (`az_platform_ops_agent`)", cost_data, bearer_token
+    cost_data = await asyncio.to_thread(inspect_azure_finops, "rg-foundry-a2a-free")
+    qwen_summary = await asyncio.to_thread(
+        _synthesize_with_qwen,
+        user_input,
+        "Azure Platform & FinOps Spoke (`az_platform_ops_agent`)",
+        cost_data,
+        bearer_token,
     )
     reply_text = _format_real_english_report("az_platform_ops_agent", cost_data, qwen_summary)
     in_tok = max(12, len(user_input) // 4)
@@ -573,7 +594,9 @@ async def chat_or_responses(
     auth_header = request.headers.get("Authorization", "")
     bearer_token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
 
-    reply_text, last_author = _execute_option1_qwen_orchestrator(user_input, bearer_token)
+    reply_text, last_author = await asyncio.to_thread(
+        _execute_option1_qwen_orchestrator, user_input, bearer_token
+    )
     prompt_tokens = max(14, len(user_input) // 4)
     output_tokens = max(36, len(reply_text) // 4)
     model_used = "gemini-3.8-flash" if last_author == "gcp_platform_ops_agent" else QWEN_MODEL

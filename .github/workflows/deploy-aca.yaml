@@ -43,6 +43,13 @@ jobs:
           REPO_LC=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           IMAGE_TAG="ghcr.io/${REPO_LC}:${{ github.sha }}"
 
+          echo "=== Previous Revision Status ==="
+          az containerapp revision list \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --query "[].{Name:name, Active:properties.active, Running:properties.runningState, Details:properties.runningStateDetails}" \
+            -o table || true
+
           az containerapp ingress update \
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
@@ -60,16 +67,21 @@ jobs:
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --image "$IMAGE_TAG" \
+            --min-replicas 1 \
+            --max-replicas 2 \
             --set-env-vars PORT=80 OPENAI_API_KEY=azure-foundry-runtime ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
 
           sleep 15
+          ACTIVE_REV=$(az containerapp show --name adk-devops-multi-agent1 --resource-group rg-foundry-a2a-free --query "properties.latestReadyRevisionName" -o tsv)
+          echo "Latest Ready Revision: $ACTIVE_REV"
+
+          for rev in $(az containerapp revision list --name adk-devops-multi-agent1 --resource-group rg-foundry-a2a-free --query "[?name!='$ACTIVE_REV' && properties.active==\`true\`].name" -o tsv); do
+            echo "Deactivating old revision: $rev"
+            az containerapp revision deactivate --name adk-devops-multi-agent1 --resource-group rg-foundry-a2a-free --revision "$rev" || true
+          done
+
           az containerapp revision list \
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --query "[].{Name:name, Active:properties.active, Running:properties.runningState, Details:properties.runningStateDetails}" \
             -o table
-
-          az containerapp logs show \
-            --name adk-devops-multi-agent1 \
-            --resource-group rg-foundry-a2a-free \
-            --tail 50 || true
