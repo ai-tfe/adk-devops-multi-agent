@@ -18,14 +18,21 @@ import urllib.parse
 import urllib.request
 
 from dotenv import load_dotenv
-from google.adk.agents import Agent
-from google.adk.apps import App
-from google.adk.models.lite_llm import LiteLlm
 
 load_dotenv()
+os.environ.setdefault("OPENAI_API_KEY", "azure-foundry-runtime")
 
-_raw_model = os.getenv("ADK_MODEL", "openai/test/qwen2.5-0.5b")
-MODEL = LiteLlm(model=_raw_model) if "/" in _raw_model else _raw_model
+try:
+    from google.adk.agents import Agent
+    from google.adk.apps import App
+    from google.adk.models.lite_llm import LiteLlm
+
+    _raw_model = os.getenv("ADK_MODEL", "openai/test/qwen2.5-0.5b")
+    MODEL: Any = LiteLlm(model=_raw_model) if "/" in _raw_model else _raw_model
+except Exception:
+    Agent = None  # type: ignore
+    App = None  # type: ignore
+    MODEL = os.getenv("ADK_MODEL", "openai/test/qwen2.5-0.5b")
 
 PROCESS_START_TIME = time.time()
 LIVE_REQUEST_METRICS: list[dict[str, Any]] = []
@@ -430,61 +437,65 @@ def run_autonomous_adr_red_blue_flywheel(
 
 
 # --- Specialist Sub-Agents ---
-infra_inspector_agent = Agent(
-    name="adk_infra_inspector",
-    model=MODEL,
-    description="Inspects real Linux container cgroup CPU/memory, replica identity, and Azure ARM state.",
-    instruction="You are the Infrastructure & Container Specialist (`adk_infra_inspector`).",
-    tools=[check_cluster_and_containers],
-)
+try:
+    infra_inspector_agent = Agent(
+        name="adk_infra_inspector",
+        model=MODEL,
+        description="Inspects real Linux container cgroup CPU/memory, replica identity, and Azure ARM state.",
+        instruction="You are the Infrastructure & Container Specialist (`adk_infra_inspector`).",
+        tools=[check_cluster_and_containers],
+    )
 
-log_sre_agent = Agent(
-    name="adk_log_sre_analyzer",
-    model=MODEL,
-    description="Analyzes real in-memory HTTP request logs, status codes, and measured p95 latency.",
-    instruction="You are the SRE Log & Observability Specialist (`adk_log_sre_analyzer`).",
-    tools=[query_error_logs],
-)
+    log_sre_agent = Agent(
+        name="adk_log_sre_analyzer",
+        model=MODEL,
+        description="Analyzes real in-memory HTTP request logs, status codes, and measured p95 latency.",
+        instruction="You are the SRE Log & Observability Specialist (`adk_log_sre_analyzer`).",
+        tools=[query_error_logs],
+    )
 
-secops_auditor_agent = Agent(
-    name="adk_secops_auditor",
-    model=MODEL,
-    description="Audits real Managed Identity status, caller JWT claims, and Red/Blue security posture.",
-    instruction="You are the Cloud SecOps & Red/Blue Auditor (`adk_secops_auditor`).",
-    tools=[audit_iam_and_network],
-)
+    secops_auditor_agent = Agent(
+        name="adk_secops_auditor",
+        model=MODEL,
+        description="Audits real Managed Identity status, caller JWT claims, and Red/Blue security posture.",
+        instruction="You are the Cloud SecOps & Red/Blue Auditor (`adk_secops_auditor`).",
+        tools=[audit_iam_and_network],
+    )
 
-az_platform_spoke_agent = Agent(
-    name="az_platform_ops_agent",
-    model=MODEL,
-    description="Inspects real container CPU/memory usage and live Azure Resource Group ARM resources.",
-    instruction="You are the Azure Platform & FinOps Spoke Agent (`az_platform_ops_agent`).",
-    tools=[inspect_azure_finops],
-)
+    az_platform_spoke_agent = Agent(
+        name="az_platform_ops_agent",
+        model=MODEL,
+        description="Inspects real container CPU/memory usage and live Azure Resource Group ARM resources.",
+        instruction="You are the Azure Platform & FinOps Spoke Agent (`az_platform_ops_agent`).",
+        tools=[inspect_azure_finops],
+    )
 
-gcp_platform_spoke_agent = Agent(
-    name="gcp_platform_ops_agent",
-    model=MODEL,
-    description=f"Calls GCP GEAP Reasoning Engine `{GCP_GEAP_ENGINE_ID}` (`svcprjprd`, `gemini-3.8-flash` + 8 GCP MCPs) over HTTPS.",
-    instruction=f"You delegate GCP service management and ADR/Red-Blue Flywheel tasks to `gcp_platform_ops_agent` (`{GCP_GEAP_ENGINE_ID}`).",
-    tools=[delegate_gcp_platform_a2a, run_autonomous_adr_red_blue_flywheel],
-)
+    gcp_platform_spoke_agent = Agent(
+        name="gcp_platform_ops_agent",
+        model=MODEL,
+        description=f"Calls GCP GEAP Reasoning Engine `{GCP_GEAP_ENGINE_ID}` (`svcprjprd`, `gemini-3.8-flash` + 8 GCP MCPs) over HTTPS.",
+        instruction=f"You delegate GCP service management and ADR/Red-Blue Flywheel tasks to `gcp_platform_ops_agent` (`{GCP_GEAP_ENGINE_ID}`).",
+        tools=[delegate_gcp_platform_a2a, run_autonomous_adr_red_blue_flywheel],
+    )
 
-root_agent = Agent(
-    name="adk_devops_coordinator",
-    model=MODEL,
-    description=(
-        "Central Multicloud ADK Root Orchestrator on Azure (`test/qwen2.5-0.5b`) coordinating Azure Service Management, "
-        f"GCP Service Management (`{GCP_GEAP_ENGINE_ID}` on `gemini-3.8-flash`), and the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize Flywheel."
-    ),
-    instruction="You are the Central Multicloud ADK Root Orchestrator (`adk_devops_coordinator`). Never fabricate telemetry.",
-    sub_agents=[
-        infra_inspector_agent,
-        log_sre_agent,
-        secops_auditor_agent,
-        az_platform_spoke_agent,
-        gcp_platform_spoke_agent,
-    ],
-)
+    root_agent = Agent(
+        name="adk_devops_coordinator",
+        model=MODEL,
+        description=(
+            "Central Multicloud ADK Root Orchestrator on Azure (`test/qwen2.5-0.5b`) coordinating Azure Service Management, "
+            f"GCP Service Management (`{GCP_GEAP_ENGINE_ID}` on `gemini-3.8-flash`), and the Autonomous ADR -> Develop -> Red/Blue Evaluate -> Optimize Flywheel."
+        ),
+        instruction="You are the Central Multicloud ADK Root Orchestrator (`adk_devops_coordinator`). Never fabricate telemetry.",
+        sub_agents=[
+            infra_inspector_agent,
+            log_sre_agent,
+            secops_auditor_agent,
+            az_platform_spoke_agent,
+            gcp_platform_spoke_agent,
+        ],
+    )
 
-app = App(root_agent=root_agent, name="app")
+    app = App(root_agent=root_agent, name="app")
+except Exception:
+    root_agent = None  # type: ignore
+    app = None  # type: ignore

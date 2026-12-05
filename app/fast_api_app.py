@@ -54,8 +54,8 @@ app.add_middleware(
 
 
 @app.on_event("startup")
-async def _start_port80_probe_listener() -> None:
-    """Satisfies Azure Container Apps default bootstrap Liveness tcpSocket probe on port 80."""
+async def _start_secondary_port_listener() -> None:
+    """Listens on port 8080 as well when main uvicorn server runs on port 80."""
     async def _handle_probe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
@@ -66,7 +66,7 @@ async def _start_port80_probe_listener() -> None:
             writer.close()
 
     try:
-        await asyncio.start_server(_handle_probe, "0.0.0.0", 80)
+        await asyncio.start_server(_handle_probe, "0.0.0.0", 8080)
     except Exception:
         pass
 

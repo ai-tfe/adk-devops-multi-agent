@@ -46,7 +46,7 @@ jobs:
           az containerapp ingress update \
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
-            --target-port 8080 \
+            --target-port 80 \
             --type external || true
 
           az containerapp registry set \
@@ -60,11 +60,16 @@ jobs:
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --image "$IMAGE_TAG" \
-            --set properties.template.containers[0].probes=[] \
-            --set-env-vars ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
+            --set-env-vars PORT=80 OPENAI_API_KEY=azure-foundry-runtime ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b GCP_GEAP_ENGINE_ID=2869061243472183296
 
+          sleep 15
           az containerapp revision list \
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --query "[].{Name:name, Active:properties.active, Running:properties.runningState, Details:properties.runningStateDetails}" \
             -o table
+
+          az containerapp logs show \
+            --name adk-devops-multi-agent1 \
+            --resource-group rg-foundry-a2a-free \
+            --tail 50 || true
