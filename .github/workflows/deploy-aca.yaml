@@ -61,13 +61,22 @@ jobs:
             --username "${{ github.actor }}" \
             --password "${{ secrets.GITHUB_TOKEN }}"
 
+          ARM_TOKEN=$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv || true)
+
           az containerapp update \
             --name adk-devops-multi-agent1 \
             --resource-group rg-foundry-a2a-free \
             --image "$IMAGE_TAG" \
             --min-replicas 1 \
             --max-replicas 2 \
-            --set-env-vars PORT=80 GCP_GEAP_ENGINE_ID=4394092667290517504 OPENAI_API_KEY=azure-foundry-runtime ADK_MODEL=openai/test/qwen2.5-0.5b FOUNDRY_MODEL=test/qwen2.5-0.5b
+            --set-env-vars \
+              PORT=80 \
+              GCP_GEAP_ENGINE_ID=4394092667290517504 \
+              OPENAI_API_KEY=azure-foundry-runtime \
+              ADK_MODEL=openai/test/qwen2.5-0.5b \
+              FOUNDRY_MODEL=test/qwen2.5-0.5b \
+              AZURE_ARM_TOKEN="$ARM_TOKEN" \
+              GCP_ADC_JSON='${{ secrets.GCP_ADC_JSON }}'
 
           echo "Waiting for revision to become healthy..."
           for i in 1 2 3 4 5 6; do

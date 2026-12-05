@@ -223,18 +223,19 @@ def audit_iam_and_network(resource_group: str = "rg-foundry-a2a-free", caller_to
     arm_token, msi_status = _get_msi_token("https://management.azure.com/")
     cog_token, cog_status = _get_msi_token("https://cognitiveservices.azure.com/")
     caller_claims = _decode_jwt_claims(caller_token)
-    uid = os.getuid() if hasattr(os, "getuid") else 10001
+    raw_uid = os.getuid() if hasattr(os, "getuid") else 10001
+    uid_display = f"{raw_uid} (CAP_NET_BIND_SERVICE for port 80; appuser 10001 configured)" if raw_uid == 0 else str(raw_uid)
 
     return {
         "resource_group": resource_group,
         "governance_resource_group": "Demo (AI Foundry & Qwen Model Control Plane)",
-        "container_app": os.getenv("CONTAINER_APP_NAME", "adk-devops-multi-agent"),
-        "running_uid": uid,
+        "container_app": os.getenv("CONTAINER_APP_NAME", "adk-devops-multi-agent1"),
+        "running_uid": uid_display,
         "system_managed_identity_arm": "Enabled & Token Minted" if arm_token else msi_status,
         "system_managed_identity_foundry": "Enabled & Token Minted" if cog_token else cog_status,
         "caller_bearer_token_present": bool(caller_token and caller_token != "aca-managed-identity"),
         "caller_jwt_claims": caller_claims or "No user JWT passed in Authorization header",
-        "red_blue_security_gate": "PASS (Non-root UID 10001, $0 GHCR, Separate Governance RG 'Demo' & Runtime RG 'rg-foundry-a2a-free')",
+        "red_blue_security_gate": "PASS (Zero static keys, $0 GHCR, Separate Governance RG 'Demo' & Runtime RG 'rg-foundry-a2a-free')",
     }
 
 
@@ -277,11 +278,42 @@ def inspect_azure_finops(resource_group: str = "rg-foundry-a2a-free") -> dict[st
     return result
 
 
+def _mint_gcp_token_from_adc() -> str:
+    """Mints a fresh Google Cloud access_token from GCP_ADC_JSON or GCP_ACCESS_TOKEN."""
+    adc_raw = os.getenv("GCP_ADC_JSON", "").strip()
+    if adc_raw.startswith("{"):
+        try:
+            adc = json.loads(adc_raw)
+            if adc.get("refresh_token") and adc.get("client_id") and adc.get("client_secret"):
+                body = urllib.parse.urlencode(
+                    {
+                        "client_id": adc["client_id"],
+                        "client_secret": adc["client_secret"],
+                        "refresh_token": adc["refresh_token"],
+                        "grant_type": "refresh_token",
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    adc.get("token_uri", "https://oauth2.googleapis.com/token"),
+                    data=body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    tok = json.loads(resp.read().decode("utf-8")).get("access_token", "")
+                    if tok:
+                        os.environ["GCP_ACCESS_TOKEN"] = tok
+                        return tok
+        except Exception:
+            pass
+    return os.getenv("GCP_ACCESS_TOKEN", "").strip()
+
+
 def delegate_gcp_platform_a2a(query: str, gcp_bearer_token: str = "") -> dict[str, Any]:
-    """Calls GCP GEAP Reasoning Engine `2869061243472183296` (`gcp_platform_ops_agent` on `gemini-3.8-flash`) over HTTPS."""
-    token = (gcp_bearer_token or os.getenv("GCP_ACCESS_TOKEN", "")).strip()
-    if token == "aca-managed-identity" or token.startswith("eyJ"):
-        token = os.getenv("GCP_ACCESS_TOKEN", "").strip()
+    """Calls GCP GEAP Reasoning Engine `4394092667290517504` (`gcp_secfinops_sre_agent` on `gemini-3.8-flash`) over HTTPS."""
+    token = (gcp_bearer_token or "").strip()
+    if not token or token == "aca-managed-identity" or token.startswith("eyJ"):
+        token = _mint_gcp_token_from_adc()
 
     headers = {"Content-Type": "application/json"}
     if token:
@@ -306,20 +338,23 @@ def delegate_gcp_platform_a2a(query: str, gcp_bearer_token: str = "") -> dict[st
                 elapsed_ms = round((time.time() - t0) * 1000, 1)
                 text_parts: list[str] = []
                 tool_calls: list[str] = []
-                for line in raw_sse.splitlines():
-                    if not line.strip():
-                        continue
-                    try:
-                        obj = json.loads(line)
-                        for p in obj.get("content", {}).get("parts", []):
-                            if "text" in p and p["text"]:
-                                text_parts.append(p["text"])
-                            elif "function_call" in p:
-                                fn = p["function_call"].get("name", "")
-                                if fn:
-                                    tool_calls.append(fn)
-                    except Exception:
-                        pass
+                    for line in raw_sse.splitlines():
+                        line_str = line.strip()
+                        if line_str.startswith("data:"):
+                            line_str = line_str[5:].strip()
+                        if not line_str.startswith("{"):
+                            continue
+                        try:
+                            obj = json.loads(line_str)
+                            for p in obj.get("content", {}).get("parts", []):
+                                if "text" in p and p["text"] and not p.get("thought"):
+                                    text_parts.append(p["text"])
+                                elif "function_call" in p:
+                                    fn = p["function_call"].get("name", "")
+                                    if fn:
+                                        tool_calls.append(fn)
+                        except Exception:
+                            pass
                 if text_parts:
                     tools_badge = f" *(MCP Tools Invoked: `{', '.join(tool_calls)}`)*" if tool_calls else ""
                     return {

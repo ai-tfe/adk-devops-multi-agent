@@ -363,6 +363,9 @@ async def sync_tokens(request: Request) -> dict[str, Any]:
     if body.get("azure_ai_token"):
         os.environ["AZURE_AI_TOKEN"] = str(body["azure_ai_token"]).strip()
         updated.append("AZURE_AI_TOKEN")
+    if body.get("gcp_adc_json"):
+        os.environ["GCP_ADC_JSON"] = str(body["gcp_adc_json"]).strip()
+        updated.append("GCP_ADC_JSON")
     return {"status": "ok", "updated": updated}
 
 
@@ -522,46 +525,70 @@ def _execute_option1_qwen_orchestrator(user_input: str, bearer_token: str = "") 
         )
         return _format_real_english_report("autonomous_sdlc_flywheel", telemetry, qwen_summary), "gcp_platform_ops_agent"
 
-    want_gcp = any(k in lower for k in ("gcp", "bucket", "storage", "gcs", "svcprjprd", "google", "cloud run", "gke", "cloud sql"))
-    want_finops = any(k in lower for k in ("cost", "finops", "free-tier", "free tier", "billing", "spend", "price", "scale-to-zero", "vcpu", "azure resource"))
-    want_sec = any(k in lower for k in ("iam", "rbac", "secops", "security", "audit", "role", "permission", "network", "compliance"))
-    want_log = any(k in lower for k in ("log", "error", "5xx", "429", "latency", "slow", "sre", "trace", "crash"))
-    want_infra = any(k in lower for k in ("cluster", "container", "pod", "replica", "cpu", "memory", "health", "infra", "status"))
+    want_multicloud = "multicloud" in lower or ("azure" in lower and "gcp" in lower)
+    want_gcp = any(
+        k in lower
+        for k in ("gcp", "bucket", "storage", "gcs", "svcprjprd", "google", "cloud run", "gke", "cloud sql", "persistent disk", "cloud monitoring", "cloud logging")
+    )
+    want_finops = any(
+        k in lower
+        for k in ("monthly cost", "finops", "free-tier", "free tier", "billing", "spend", "scale-to-zero", "vcpu", "arm resource", "rg-foundry-a2a-free")
+    )
+    want_sec = any(
+        k in lower
+        for k in ("iam", "rbac", "secops", "security gate", "non-root", "governance separation")
+    )
+    want_log = any(
+        k in lower
+        for k in ("5xx", "4xx", "2xx", "p95", "latency", "request count", "error log")
+    )
+    want_infra = any(
+        k in lower
+        for k in ("cgroup", "replica status", "cluster", "pod")
+    )
 
-    matched_count = want_gcp + want_finops + want_sec + want_log + want_infra
-
-    if matched_count == 1:
+    if not want_multicloud:
         if want_gcp:
             author = "gcp_platform_ops_agent"
             telemetry = delegate_gcp_platform_a2a(user_input, bearer_token)
-            label = f"GCP Platform Operations Spoke (`{GCP_GEAP_ENGINE_ID}`)"
-        elif want_finops:
+            label = f"GCP SecOps, FinOps & SRE Spoke (`{GCP_GEAP_ENGINE_ID}`)"
+            qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
+            return _format_real_english_report(author, telemetry, qwen_summary), author
+        if want_finops and not want_sec and not want_log:
             author = "az_platform_ops_agent"
             telemetry = inspect_azure_finops("rg-foundry-a2a-free")
-            label = "Azure Platform & FinOps Spoke (`az_platform_ops_agent`)"
-        elif want_sec:
+            label = "Azure SecOps, FinOps & SRE Spoke (`az_secfinops_sre_agent`)"
+            qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
+            return _format_real_english_report(author, telemetry, qwen_summary), author
+        if want_sec and not want_finops and not want_log:
             author = "adk_secops_auditor"
             telemetry = audit_iam_and_network("rg-foundry-a2a-free", bearer_token)
             label = "SecOps & Red/Blue Auditor (`adk_secops_auditor`)"
-        elif want_log:
+            qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
+            return _format_real_english_report(author, telemetry, qwen_summary), author
+        if want_log and not want_finops and not want_sec:
             author = "adk_log_sre_analyzer"
-            telemetry = query_error_logs("adk-devops-multi-agent", 60)
+            telemetry = query_error_logs("adk-devops-multi-agent1", 60)
             label = "SRE & Log Analyzer (`adk_log_sre_analyzer`)"
-        else:
+            qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
+            return _format_real_english_report(author, telemetry, qwen_summary), author
+        if want_infra and not want_finops and not want_sec and not want_log:
             author = "adk_infra_inspector"
             telemetry = check_cluster_and_containers("rg-foundry-a2a-free")
             label = "Infrastructure & Container Inspector (`adk_infra_inspector`)"
-    else:
-        author = "adk_devops_coordinator"
-        label = "Central Multicloud ADK Root Orchestrator (`adk_devops_coordinator`)"
-        telemetry = {
-            "adk_infra_inspector": check_cluster_and_containers("rg-foundry-a2a-free"),
-            "adk_log_sre_analyzer": query_error_logs("adk-devops-multi-agent", 60),
-            "adk_secops_auditor": audit_iam_and_network("rg-foundry-a2a-free", bearer_token),
-            "az_platform_ops_agent": inspect_azure_finops("rg-foundry-a2a-free"),
-        }
-        if want_gcp:
-            telemetry["gcp_platform_ops_agent_a2a"] = delegate_gcp_platform_a2a(user_input, bearer_token)
+            qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
+            return _format_real_english_report(author, telemetry, qwen_summary), author
+
+    author = "adk_devops_coordinator"
+    label = "Central Multicloud ADK Root Orchestrator (`adk_devops_coordinator`)"
+    telemetry = {
+        "adk_infra_inspector": check_cluster_and_containers("rg-foundry-a2a-free"),
+        "adk_log_sre_analyzer": query_error_logs("adk-devops-multi-agent1", 60),
+        "adk_secops_auditor": audit_iam_and_network("rg-foundry-a2a-free", bearer_token),
+        "az_platform_ops_agent": inspect_azure_finops("rg-foundry-a2a-free"),
+    }
+    if want_gcp or want_multicloud:
+        telemetry["gcp_platform_ops_agent_a2a"] = delegate_gcp_platform_a2a(user_input, bearer_token)
 
     qwen_summary = _synthesize_with_qwen(user_input, label, telemetry, bearer_token)
     reply = _format_real_english_report(author, telemetry, qwen_summary)
